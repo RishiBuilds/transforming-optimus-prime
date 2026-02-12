@@ -1,6 +1,6 @@
-# Optimus Prime — Cinematic Scroll Transformation
+# Optimus Prime.. Cinematic Scroll Transformation
 
-A scroll-controlled cinematic experience that transforms a mechanical truck into a humanoid robot across **200 high-resolution frames**. Built with Next.js, Framer Motion, and HTML Canvas for buttery-smooth frame interpolation.
+> A scroll-controlled cinematic experience that transforms a mechanical truck into Optimus Prime across **200 high-resolution frames**. Built with Next.js, Framer Motion, and HTML Canvas for buttery-smooth frame interpolation.
 
 ![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react)
@@ -22,7 +22,7 @@ A scroll-controlled cinematic experience that transforms a mechanical truck into
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 | Technology     | Purpose                          |
 | -------------- | -------------------------------- |
@@ -38,7 +38,7 @@ A scroll-controlled cinematic experience that transforms a mechanical truck into
 ## Project Structure
 
 ```
-optimus-prime-scroll/
+transformingoptimus-prime/
 ├── app/
 │   ├── globals.css        # Global styles, CSS variables, fonts
 │   ├── layout.tsx         # Root layout with Orbitron & Rajdhani fonts
@@ -67,8 +67,8 @@ optimus-prime-scroll/
 
 ```bash
 # Clone the repository
-git clone https://github.com/RishiBuilds/optimus-prime-scroll.git
-cd optimus-prime-scroll
+git clone https://github.com/RishiBuilds/transforming-optimus-prime.git
+cd transforming-optimus-prime
 
 # Install dependencies
 npm install
