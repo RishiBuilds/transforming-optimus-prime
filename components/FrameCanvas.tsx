@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useEffect, useCallback } from "react";
+import { useRef, useEffect, useCallback, useState } from "react";
 import { type MotionValue, useMotionValueEvent } from "framer-motion";
 
 const FRAME_PATH = "/frames/ezgif-frame-";
@@ -26,11 +26,13 @@ export function FrameCanvas({
     const currentFrameRef = useRef(0);
     const rafIdRef = useRef<number>(0);
     const isDrawingRef = useRef(false);
+    const [loadingProgress, setLoadingProgress] = useState(0);
+    const [isReady, setIsReady] = useState(false);
 
     const drawFrame = useCallback((frameIndex: number) => {
         const canvas = canvasRef.current;
         if (!canvas) return;
-        const ctx = canvas.getContext("2d");
+        const ctx = canvas.getContext("2d", { alpha: false });
         if (!ctx) return;
 
         const img = imagesRef.current[frameIndex];
@@ -40,7 +42,6 @@ export function FrameCanvas({
         const vw = window.innerWidth;
         const vh = window.innerHeight;
 
-        // Resize canvas buffer for DPR
         if (canvas.width !== vw * dpr || canvas.height !== vh * dpr) {
             canvas.width = vw * dpr;
             canvas.height = vh * dpr;
@@ -49,12 +50,9 @@ export function FrameCanvas({
             ctx.scale(dpr, dpr);
         }
 
-        // Clear and black fill
-        ctx.clearRect(0, 0, vw, vh);
         ctx.fillStyle = "#0b0b0b";
         ctx.fillRect(0, 0, vw, vh);
 
-        // Cover
         const scale = Math.max(vw / img.naturalWidth, vh / img.naturalHeight);
         const drawW = img.naturalWidth * scale;
         const drawH = img.naturalHeight * scale;
@@ -75,25 +73,49 @@ export function FrameCanvas({
         });
     }, [drawFrame]);
 
-    // Preload all frames
     useEffect(() => {
         const images: HTMLImageElement[] = [];
+        let loadedCount = 0;
+
+        const updateProgress = () => {
+            loadedCount++;
+            const progress = Math.round((loadedCount / totalFrames) * 100);
+            setLoadingProgress(progress);
+
+            if (loadedCount === totalFrames) {
+                setIsReady(true);
+                scheduleRender();
+            } else if (loadedCount === 1) {
+                scheduleRender();
+            }
+        };
+
         for (let i = 0; i < totalFrames; i++) {
             const img = new Image();
             img.src = getFrameSrc(i);
             img.decoding = "async";
-            img.onload = () => {
-                if (i === 0) scheduleRender();
-            };
+            img.loading = "eager";
+            img.onload = updateProgress;
+            img.onerror = () => {
+                console.error(`Failed to load frame ${i}`);
+                updateProgress();
+            }
             images.push(img);
         }
+
         imagesRef.current = images;
-        return () => cancelAnimationFrame(rafIdRef.current);
+
+        return () => {
+            cancelAnimationFrame(rafIdRef.current);
+            images.forEach(img => {
+                img.onload = null;
+                img.onerror = null;
+            });
+        };
     }, [totalFrames, scheduleRender]);
 
-    // Scroll 
     useMotionValueEvent(scrollYProgress, "change", (latest) => {
-        if (reducedMotion) return;
+        if (reducedMotion || !isReady) return;
         const frameIndex = Math.min(
             Math.floor(latest * totalFrames),
             totalFrames - 1
@@ -104,16 +126,18 @@ export function FrameCanvas({
         }
     });
 
-    // Resize handler
     useEffect(() => {
-        const handleResize = () => scheduleRender();
+        const handleResize = () => {
+            if (isReady) scheduleRender();
+        };
         window.addEventListener("resize", handleResize);
         return () => window.removeEventListener("resize", handleResize);
-    }, [scheduleRender]);
+    }, [scheduleRender, isReady]);
 
-    // Keyboard frame stepping
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
+            if (!isReady) return;
+
             if (e.key === "ArrowRight" || e.key === "ArrowDown") {
                 e.preventDefault();
                 currentFrameRef.current = Math.min(
@@ -129,7 +153,7 @@ export function FrameCanvas({
         };
         window.addEventListener("keydown", handleKeyDown);
         return () => window.removeEventListener("keydown", handleKeyDown);
-    }, [totalFrames, scheduleRender]);
+    }, [totalFrames, scheduleRender, isReady]);
 
     if (reducedMotion) {
         return (
@@ -148,17 +172,65 @@ export function FrameCanvas({
     }
 
     return (
-        <canvas
-            ref={canvasRef}
-            aria-hidden="true"
-            style={{
-                position: "fixed",
-                inset: 0,
-                width: "100vw",
-                height: "100vh",
-                display: "block",
-                pointerEvents: "none",
-            }}
-        />
+        <>
+            {!isReady && (
+                <div
+                    style={{
+                        position: "fixed",
+                        inset: 0,
+                        background: "#0b0b0b",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        flexDirection: "column",
+                        gap: "1rem",
+                        zIndex: 100,
+                    }}
+                >
+                    <div
+                        style={{
+                            width: "200px",
+                            height: "4px",
+                            background: "rgba(255,255,255,0.1)",
+                            borderRadius: "2px",
+                            overflow: "hidden",
+                        }}
+                    >
+                        <div
+                            style={{
+                                width: `${loadingProgress}%`,
+                                height: "100%",
+                                background: "rgba(255,255,255,0.8)",
+                                transition: "width 0.3s ease",
+                            }}
+                        />
+                    </div>
+                    <p
+                        style={{
+                            color: "rgba(255,255,255,0.6)",
+                            fontSize: "14px",
+                            fontFamily: "system-ui, sans-serif",
+                        }}
+                    >
+                        Loading frames... {loadingProgress}%
+                    </p>
+                </div>
+            )}
+
+            <canvas
+                ref={canvasRef}
+                aria-hidden="true"
+                style={{
+                    position: "fixed",
+                    inset: 0,
+                    width: "100vw",
+                    height: "100vh",
+                    display: "block",
+                    pointerEvents: "none",
+                    opacity: isReady ? 1 : 0,
+                    transition: "opacity 0.5s ease",
+                }}
+            />
+        </>
     );
 }
